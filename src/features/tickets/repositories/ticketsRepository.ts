@@ -1,6 +1,6 @@
 import type { Ticket } from "@/features/tickets/types/ticket";
 
-export const mockTickets: Ticket[] = [
+const tickets: Ticket[] = [
   {
     id: "1",
     eventName: "Rock in Rio 2026",
@@ -50,3 +50,7 @@ export const mockTickets: Ticket[] = [
     availableQuantity: 30,
   },
 ];
+
+export function findAllTickets(): Ticket[] {
+  return tickets;
+}
