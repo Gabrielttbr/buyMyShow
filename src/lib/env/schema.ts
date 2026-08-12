@@ -26,6 +26,10 @@ export const serverEnvSchema = z
     AWS_REGION: optionalEnvString(),
     AWS_SECRETS_MANAGER_SECRET_ID: optionalEnvString(),
     AWS_SSM_PARAMETER_PATH: optionalEnvString(),
+    DATABASE_URL: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().url().optional(),
+    ),
   })
   .superRefine((env, context) => {
     if (!env.AWS_ENV_ENABLED) {

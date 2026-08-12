@@ -22,6 +22,7 @@ describe("parseServerEnv", () => {
       parseServerEnv({
         APP_ENV: "production",
         AWS_ENV_ENABLED: "true",
+        NODE_ENV: "production"
       }),
     ).toThrow();
   });
@@ -46,10 +47,23 @@ describe("parseServerEnv", () => {
       AWS_ENV_ENABLED: "false",
       AWS_SSM_PARAMETER_PATH: "",
       AWS_SECRETS_MANAGER_SECRET_ID: "",
+      NODE_ENV: "development"
     });
 
     expect(env.AWS_SSM_PARAMETER_PATH).toBeUndefined();
     expect(env.AWS_SECRETS_MANAGER_SECRET_ID).toBeUndefined();
+  });
+
+  it("deve aceitar DATABASE_URL na configuração local", () => {
+    const env = parseServerEnv({
+      APP_ENV: "local",
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/buymyshow",
+      NODE_ENV: "development"
+    });
+
+    expect(env.DATABASE_URL).toBe(
+      "postgresql://postgres:postgres@localhost:5432/buymyshow",
+    );
   });
 });
 

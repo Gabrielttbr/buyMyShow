@@ -12,6 +12,10 @@ services:
       # environment tem prioridade sobre env_file no Docker Compose.
       # Defina aqui apenas overrides necessários para o container.
       INTERNAL_BASE_URL: http://127.0.0.1:3000
+      DATABASE_URL: postgresql://postgres:postgres@database:5432/buymyshow
+    depends_on:
+      database:
+        condition: service_healthy
     restart: unless-stopped
     healthcheck:
       test:
@@ -25,3 +29,24 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: buymyshow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d buymyshow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:

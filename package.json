@@ -8,13 +8,18 @@
     "start": "next start",
     "start:prod": "node scripts/start.mjs",
     "lint": "eslint",
-    "test": "jest"
+    "test": "jest",
+    "docker:db": "docker compose up -d database",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "db:check": "node --env-file=.env.local scripts/check-db.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-secrets-manager": "^3.876.0",
     "@aws-sdk/client-ssm": "^3.876.0",
     "lucide-react": "^1.25.0",
     "next": "16.2.11",
+    "pg": "^8.23.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "server-only": "^0.0.1",
@@ -28,6 +33,7 @@
     "@testing-library/user-event": "^14.6.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^20",
+    "@types/pg": "^8.21.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
