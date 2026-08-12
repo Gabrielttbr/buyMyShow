@@ -5,10 +5,18 @@ services:
       dockerfile: Dockerfile
     ports:
       - "${PORT:-3000}:3000"
+    env_file:
+      - path: .env.local
+        required: false
     environment:
+      APP_ENV: production
       NODE_ENV: production
       PORT: 3000
       INTERNAL_BASE_URL: http://127.0.0.1:3000
+      AWS_ENV_ENABLED: ${AWS_ENV_ENABLED:-false}
+      AWS_REGION: ${AWS_REGION:-sa-east-1}
+      AWS_SSM_PARAMETER_PATH: ${AWS_SSM_PARAMETER_PATH:-}
+      AWS_SECRETS_MANAGER_SECRET_ID: ${AWS_SECRETS_MANAGER_SECRET_ID:-}
     restart: unless-stopped
     healthcheck:
       test:

@@ -20,6 +20,12 @@
 - Funções/métodos devem sempre usar um verbo no nome.
 - Evite comentários, um código que precisa ser comentando significa que esta mal escrito.
 - Cada compoenente deve possuir uma única responsabilidade.
+-nunca acesse process.env diretamente. Use sempre:
+```
+import { getServerEnv } from "@/lib/env/server";
+
+const { DATABASE_URL } = getServerEnv();
+```
 
 # Testes autómatizados
 

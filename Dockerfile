@@ -26,8 +26,12 @@ RUN addgroup --system --gid 1001 nodejs \
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder /app/scripts ./scripts
+
+RUN npm install --omit=dev @aws-sdk/client-secrets-manager @aws-sdk/client-ssm \
+  && chown -R nextjs:nodejs /app
 
 USER nextjs
 EXPOSE 3000
 
-CMD ["node", "server.js"]
+CMD ["node", "scripts/start.mjs"]

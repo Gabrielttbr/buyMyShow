@@ -1,18 +1,21 @@
+import { getServerEnv } from "@/lib/env/server";
 import { headers } from "next/headers";
 
 export async function getBaseUrl(): Promise<string> {
-  if (process.env.INTERNAL_BASE_URL) {
-    return process.env.INTERNAL_BASE_URL;
+  const serverEnv = getServerEnv();
+
+  if (serverEnv.INTERNAL_BASE_URL) {
+    return serverEnv.INTERNAL_BASE_URL;
   }
 
   const headersList = await headers();
   const host = headersList.get("host");
 
   if (!host) {
-    return `http://localhost:${process.env.PORT ?? 3000}`;
+    return `http://localhost:${serverEnv.PORT}`;
   }
 
-  const protocol = process.env.NODE_ENV === "development" ? "http" : "https";
+  const protocol = serverEnv.NODE_ENV === "development" ? "http" : "https";
 
   return `${protocol}://${host}`;
 }
