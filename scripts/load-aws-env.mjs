@@ -11,6 +11,8 @@ function applyEnvVariables(variables, source) {
   for (const [key, value] of Object.entries(variables)) {
     if (process.env[key] === undefined && value !== undefined && value !== null) {
       process.env[key] = String(value);
+    } else {
+      console.info(`[env] ${key} already set to ${process.env[key]}`);
     }
   }
 
