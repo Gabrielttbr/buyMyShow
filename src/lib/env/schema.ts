@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+function optionalEnvString() {
+  return z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  );
+}
+
 export const serverEnvSchema = z
   .object({
     NODE_ENV: z
@@ -7,15 +14,18 @@ export const serverEnvSchema = z
       .default("development"),
     APP_ENV: z.enum(["local", "production"]).default("local"),
     PORT: z.coerce.number().int().positive().default(3000),
-    INTERNAL_BASE_URL: z.string().url().optional(),
+    INTERNAL_BASE_URL: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().url().optional(),
+    ),
     AWS_ENV_ENABLED: z
       .string()
       .default("false")
       .pipe(z.enum(["true", "false"]))
       .transform((value) => value === "true"),
-    AWS_REGION: z.string().min(1).optional(),
-    AWS_SECRETS_MANAGER_SECRET_ID: z.string().min(1).optional(),
-    AWS_SSM_PARAMETER_PATH: z.string().min(1).optional(),
+    AWS_REGION: optionalEnvString(),
+    AWS_SECRETS_MANAGER_SECRET_ID: optionalEnvString(),
+    AWS_SSM_PARAMETER_PATH: optionalEnvString(),
   })
   .superRefine((env, context) => {
     if (!env.AWS_ENV_ENABLED) {

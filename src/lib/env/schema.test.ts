@@ -39,6 +39,18 @@ describe("parseServerEnv", () => {
     expect(env.AWS_ENV_ENABLED).toBe(true);
     expect(env.AWS_REGION).toBe("sa-east-1");
   });
+
+  it("deve tratar strings vazias de variáveis AWS como undefined", () => {
+    const env = parseServerEnv({
+      APP_ENV: "local",
+      AWS_ENV_ENABLED: "false",
+      AWS_SSM_PARAMETER_PATH: "",
+      AWS_SECRETS_MANAGER_SECRET_ID: "",
+    });
+
+    expect(env.AWS_SSM_PARAMETER_PATH).toBeUndefined();
+    expect(env.AWS_SECRETS_MANAGER_SECRET_ID).toBeUndefined();
+  });
 });
 
 describe("resolveParameterName", () => {

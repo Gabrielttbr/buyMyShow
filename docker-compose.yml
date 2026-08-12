@@ -9,14 +9,9 @@ services:
       - path: .env.local
         required: false
     environment:
-      APP_ENV: production
-      NODE_ENV: production
-      PORT: 3000
+      # environment tem prioridade sobre env_file no Docker Compose.
+      # Defina aqui apenas overrides necessários para o container.
       INTERNAL_BASE_URL: http://127.0.0.1:3000
-      AWS_ENV_ENABLED: ${AWS_ENV_ENABLED:-false}
-      AWS_REGION: ${AWS_REGION:-sa-east-1}
-      AWS_SSM_PARAMETER_PATH: ${AWS_SSM_PARAMETER_PATH:-}
-      AWS_SECRETS_MANAGER_SECRET_ID: ${AWS_SECRETS_MANAGER_SECRET_ID:-}
     restart: unless-stopped
     healthcheck:
       test:
