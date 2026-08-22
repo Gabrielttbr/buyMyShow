@@ -1,0 +1,208 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: BuyMyShow root stack. Deploys network, ALB, RDS, and Fargate nested stacks.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Environment used for resource tags, secret name, and SSM path.
+
+  ProjectName:
+    Type: String
+    Default: BuyMyShow
+    AllowedPattern: "^[A-Za-z][A-Za-z0-9-]*$"
+    Description: Project name used in resource tags.
+
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    AllowedPattern: "^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])(\\/(1[6-9]|2[0-8]))$"
+    ConstraintDescription: Must be a valid IPv4 CIDR in the /16 to /28 range.
+    Description: IPv4 CIDR block for the VPC.
+
+  PublicSubnetACidr:
+    Type: String
+    Default: 10.0.0.0/24
+    AllowedPattern: "^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])(\\/(1[6-9]|2[0-8]))$"
+    ConstraintDescription: Must be a valid IPv4 CIDR in the /16 to /28 range.
+    Description: CIDR for the public subnet in Availability Zone A.
+
+  PublicSubnetBCidr:
+    Type: String
+    Default: 10.0.1.0/24
+    AllowedPattern: "^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])(\\/(1[6-9]|2[0-8]))$"
+    ConstraintDescription: Must be a valid IPv4 CIDR in the /16 to /28 range.
+    Description: CIDR for the public subnet in Availability Zone B.
+
+  PrivateSubnetACidr:
+    Type: String
+    Default: 10.0.10.0/24
+    AllowedPattern: "^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])(\\/(1[6-9]|2[0-8]))$"
+    ConstraintDescription: Must be a valid IPv4 CIDR in the /16 to /28 range.
+    Description: CIDR for the private subnet in Availability Zone A.
+
+  PrivateSubnetBCidr:
+    Type: String
+    Default: 10.0.11.0/24
+    AllowedPattern: "^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])(\\/(1[6-9]|2[0-8]))$"
+    ConstraintDescription: Must be a valid IPv4 CIDR in the /16 to /28 range.
+    Description: CIDR for the private subnet in Availability Zone B.
+
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+    AllowedPattern: "^db\\.[a-z0-9]+\\.[a-z0-9]+$"
+    Description: RDS instance class.
+
+  DbAllocatedStorage:
+    Type: Number
+    Default: 20
+    MinValue: 20
+    MaxValue: 1000
+    Description: Allocated storage in GiB.
+
+  MultiAz:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: Deploy the database across two Availability Zones.
+
+  ContainerImage:
+    Type: String
+    Default: ""
+    Description: Full container image URI. Leave empty to use the stack ECR repository :latest tag.
+
+  DesiredCount:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 10
+    Description: Number of Fargate tasks to run. Keep 0 until an image exists in ECR; then set to 1 or more.
+
+  TaskCpu:
+    Type: String
+    Default: "512"
+    AllowedValues:
+      - "256"
+      - "512"
+      - "1024"
+      - "2048"
+    Description: Fargate task CPU units.
+
+  TaskMemory:
+    Type: String
+    Default: "1024"
+    AllowedValues:
+      - "512"
+      - "1024"
+      - "2048"
+      - "4096"
+    Description: Fargate task memory in MiB.
+
+Conditions:
+  HasCustomImage: !Not [!Equals [!Ref ContainerImage, ""]]
+
+Resources:
+  NetworkStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./01-network.yml
+      Parameters:
+        EnvironmentName: !Ref EnvironmentName
+        ProjectName: !Ref ProjectName
+        VpcCidr: !Ref VpcCidr
+        PublicSubnetACidr: !Ref PublicSubnetACidr
+        PublicSubnetBCidr: !Ref PublicSubnetBCidr
+        PrivateSubnetACidr: !Ref PrivateSubnetACidr
+        PrivateSubnetBCidr: !Ref PrivateSubnetBCidr
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  AlbStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./02-alb.yml
+      Parameters:
+        EnvironmentName: !Ref EnvironmentName
+        ProjectName: !Ref ProjectName
+        VpcId: !GetAtt NetworkStack.Outputs.VpcId
+        PublicSubnetAId: !GetAtt NetworkStack.Outputs.PublicSubnetAId
+        PublicSubnetBId: !GetAtt NetworkStack.Outputs.PublicSubnetBId
+        AlbSecurityGroupId: !GetAtt NetworkStack.Outputs.AlbSecurityGroupId
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  DatabaseStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./03-database.yml
+      Parameters:
+        EnvironmentName: !Ref EnvironmentName
+        ProjectName: !Ref ProjectName
+        PrivateSubnetAId: !GetAtt NetworkStack.Outputs.PrivateSubnetAId
+        PrivateSubnetBId: !GetAtt NetworkStack.Outputs.PrivateSubnetBId
+        DatabaseSecurityGroupId: !GetAtt NetworkStack.Outputs.DatabaseSecurityGroupId
+        DbInstanceClass: !Ref DbInstanceClass
+        DbAllocatedStorage: !Sub "${DbAllocatedStorage}"
+        MultiAz: !Ref MultiAz
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  FargateStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./04-fargate.yml
+      Parameters:
+        EnvironmentName: !Ref EnvironmentName
+        ProjectName: !Ref ProjectName
+        PrivateSubnetAId: !GetAtt NetworkStack.Outputs.PrivateSubnetAId
+        PrivateSubnetBId: !GetAtt NetworkStack.Outputs.PrivateSubnetBId
+        FargateSecurityGroupId: !GetAtt NetworkStack.Outputs.FargateSecurityGroupId
+        TargetGroupArn: !GetAtt AlbStack.Outputs.TargetGroupArn
+        DbSecretArn: !GetAtt DatabaseStack.Outputs.DbSecretArn
+        SsmParameterPath: !GetAtt DatabaseStack.Outputs.SsmParameterPath
+        ContainerImage: !If [HasCustomImage, !Ref ContainerImage, !Ref AWS::NoValue]
+        DesiredCount: !Sub "${DesiredCount}"
+        TaskCpu: !Ref TaskCpu
+        TaskMemory: !Ref TaskMemory
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+Outputs:
+  LoadBalancerDnsName:
+    Description: Public DNS name of the Application Load Balancer.
+    Value: !GetAtt AlbStack.Outputs.LoadBalancerDnsName
+
+  RepositoryUri:
+    Description: URI of the ECR repository. Push the application image here after the stack is created.
+    Value: !GetAtt FargateStack.Outputs.RepositoryUri
+
+  DbEndpointAddress:
+    Description: Hostname of the RDS PostgreSQL instance.
+    Value: !GetAtt DatabaseStack.Outputs.DbEndpointAddress
+
+  ClusterName:
+    Description: Name of the ECS cluster.
+    Value: !GetAtt FargateStack.Outputs.ClusterName
+
+  ServiceName:
+    Description: Name of the ECS service.
+    Value: !GetAtt FargateStack.Outputs.ServiceName

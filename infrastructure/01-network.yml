@@ -244,6 +244,63 @@ Resources:
       SubnetId: !Ref PrivateSubnetB
       RouteTableId: !Ref PrivateRouteTable
 
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow inbound HTTP to the internet-facing Application Load Balancer.
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: HTTP from the internet.
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-alb-sg
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  FargateSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow inbound traffic from the ALB to Fargate tasks on port 3000.
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3000
+          ToPort: 3000
+          SourceSecurityGroupId: !Ref AlbSecurityGroup
+          Description: HTTP from the Application Load Balancer.
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-fargate-sg
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow inbound PostgreSQL traffic from Fargate tasks.
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref FargateSecurityGroup
+          Description: PostgreSQL from Fargate tasks.
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-database-sg
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
 Outputs:
   VpcId:
     Description: ID of the BuyMyShow VPC.
@@ -286,3 +343,21 @@ Outputs:
     Value: !Ref NatGateway
     Export:
       Name: !Sub ${AWS::StackName}-NatGatewayId
+
+  AlbSecurityGroupId:
+    Description: Security group ID for the internet-facing Application Load Balancer.
+    Value: !Ref AlbSecurityGroup
+    Export:
+      Name: !Sub ${AWS::StackName}-AlbSecurityGroupId
+
+  FargateSecurityGroupId:
+    Description: Security group ID for Fargate tasks.
+    Value: !Ref FargateSecurityGroup
+    Export:
+      Name: !Sub ${AWS::StackName}-FargateSecurityGroupId
+
+  DatabaseSecurityGroupId:
+    Description: Security group ID for the RDS PostgreSQL instance.
+    Value: !Ref DatabaseSecurityGroup
+    Export:
+      Name: !Sub ${AWS::StackName}-DatabaseSecurityGroupId

@@ -1,0 +1,210 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: BuyMyShow private RDS PostgreSQL instance, Secrets Manager secret, and SSM parameters.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Environment used for resource tags, secret name, and SSM path.
+
+  ProjectName:
+    Type: String
+    Default: BuyMyShow
+    AllowedPattern: "^[A-Za-z][A-Za-z0-9-]*$"
+    Description: Project name used in resource tags.
+
+  PrivateSubnetAId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Private subnet in Availability Zone A.
+
+  PrivateSubnetBId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Private subnet in Availability Zone B.
+
+  DatabaseSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security group that allows PostgreSQL traffic from Fargate.
+
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+    AllowedPattern: "^db\\.[a-z0-9]+\\.[a-z0-9]+$"
+    Description: RDS instance class.
+
+  DbAllocatedStorage:
+    Type: Number
+    Default: 20
+    MinValue: 20
+    MaxValue: 1000
+    Description: Allocated storage in GiB. Minimum for gp3 is 20.
+
+  MultiAz:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: Deploy the database across two Availability Zones.
+
+  DbName:
+    Type: String
+    Default: buymyshow
+    AllowedPattern: "^[a-zA-Z][a-zA-Z0-9]*$"
+    Description: Initial PostgreSQL database name.
+
+  DbUsername:
+    Type: String
+    Default: buymyshow_app
+    AllowedPattern: "^[a-zA-Z][a-zA-Z0-9_]*$"
+    Description: Master username for the RDS instance.
+
+Conditions:
+  EnableMultiAz: !Equals [!Ref MultiAz, "true"]
+
+Resources:
+  DbSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub buymyshow/${EnvironmentName}
+      Description: !Sub Master credentials for the ${EnvironmentName} BuyMyShow PostgreSQL instance.
+      GenerateSecretString:
+        SecretStringTemplate: !Sub '{"DATABASE_USER":"${DbUsername}","DATABASE_NAME":"${DbName}","DATABASE_PORT":"5432"}'
+        GenerateStringKey: DATABASE_PASSWORD
+        PasswordLength: 32
+        ExcludeCharacters: '"@/\%`'
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-db-secret
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private subnets for the BuyMyShow PostgreSQL instance.
+      SubnetIds:
+        - !Ref PrivateSubnetAId
+        - !Ref PrivateSubnetBId
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-db-subnets
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  DbInstance:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: "16.14"
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: !Ref DbAllocatedStorage
+      StorageType: gp3
+      StorageEncrypted: true
+      MultiAZ: !If [EnableMultiAz, true, false]
+      PubliclyAccessible: false
+      DBName: !Ref DbName
+      MasterUsername: !Ref DbUsername
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DbSecret}:SecretString:DATABASE_PASSWORD}}"
+      VPCSecurityGroups:
+        - !Ref DatabaseSecurityGroupId
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      BackupRetentionPeriod: 7
+      AutoMinorVersionUpgrade: true
+      CopyTagsToSnapshot: true
+      DeletionProtection: false
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-postgres
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  DatabaseHostParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /buymyshow/${EnvironmentName}/DATABASE_HOST
+      Type: String
+      Value: !GetAtt DbInstance.Endpoint.Address
+      Description: RDS PostgreSQL hostname.
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref EnvironmentName
+
+  DatabasePortParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /buymyshow/${EnvironmentName}/DATABASE_PORT
+      Type: String
+      Value: !Sub "${DbInstance.Endpoint.Port}"
+      Description: RDS PostgreSQL port.
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref EnvironmentName
+
+  DatabaseNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /buymyshow/${EnvironmentName}/DATABASE_NAME
+      Type: String
+      Value: !Ref DbName
+      Description: PostgreSQL database name.
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref EnvironmentName
+
+  DatabaseUserParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /buymyshow/${EnvironmentName}/DATABASE_USER
+      Type: String
+      Value: !Ref DbUsername
+      Description: PostgreSQL master username.
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref EnvironmentName
+
+  AppPortParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /buymyshow/${EnvironmentName}/PORT
+      Type: String
+      Value: "3000"
+      Description: Next.js listen port.
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref EnvironmentName
+
+  InternalBaseUrlParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /buymyshow/${EnvironmentName}/INTERNAL_BASE_URL
+      Type: String
+      Value: http://127.0.0.1:3000
+      Description: Internal base URL for server-side fetches inside the container.
+      Tags:
+        Project: !Ref ProjectName
+        Environment: !Ref EnvironmentName
+
+Outputs:
+  DbEndpointAddress:
+    Description: Hostname of the RDS PostgreSQL instance.
+    Value: !GetAtt DbInstance.Endpoint.Address
+
+  DbSecretArn:
+    Description: ARN of the Secrets Manager secret that stores DATABASE_PASSWORD.
+    Value: !Ref DbSecret
+
+  SsmParameterPath:
+    Description: SSM Parameter Store path prefix read by the application on startup.
+    Value: !Sub /buymyshow/${EnvironmentName}
