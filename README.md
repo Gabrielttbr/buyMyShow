@@ -2,15 +2,17 @@
 
 Plataforma de venda de ingressos online.
 
-Stack: Next.js, TypeScript, Tailwind, Jest e AWS. A organização do código segue arquitetura feature-based. Convenções de código, testes e pastas estão em [`agents.md`](./agents.md).
+Stack: Next.js, TypeScript, Tailwind, Jest e AWS. A organização do código segue arquitetura feature-based. Convenções de código, testes e pastas estão em `[agents.md](./agents.md)`.
 
 ## Como o time trabalha neste repositório
 
 - Código e infraestrutura versionados neste repo.
-- Agentes do Cursor usam os MCPs definidos em [`.cursor/mcp.json`](./.cursor/mcp.json) para AWS e GitHub.
+- Agentes do Cursor usam os MCPs definidos em `[.cursor/mcp.json](./.cursor/mcp.json)` para AWS e GitHub.
 - Segredos nunca entram no Git. Cada pessoa autentica na própria máquina.
-- Variáveis da aplicação: copie [`.env.example`](./.env.example) para `.env.local`. Detalhes em [`docs/variaveis-de-ambiente.md`](./docs/variaveis-de-ambiente.md).
-- Arquitetura de cloud: [`docs/arquitetura-cloud.md`](./docs/arquitetura-cloud.md).
+- Variáveis da aplicação: copie `[.env.example](./.env.example)` para `.env.local`. Detalhes em `[docs/variaveis-de-ambiente.md](./docs/variaveis-de-ambiente.md)`.
+- Arquitetura de cloud: `[docs/arquitetura-cloud.md](./docs/arquitetura-cloud.md)`.
+
+
 
 ## Começando
 
@@ -28,9 +30,11 @@ npm test
 npm run lint
 ```
 
+
+
 ## MCPs no Cursor (AWS e GitHub)
 
-O arquivo [`.cursor/mcp.json`](./.cursor/mcp.json) já declara os dois servidores. Depois do clone, cada pessoa só autentica. Sem token no arquivo e sem path local de máquina.
+O arquivo `[.cursor/mcp.json](./.cursor/mcp.json)` já declara os dois servidores. Depois do clone, cada pessoa só autentica. Sem token no arquivo e sem path local de máquina.
 
 ### AWS
 
@@ -54,7 +58,7 @@ export GITHUB_PERSONAL_ACCESS_TOKEN=seu_token
 
 No WSL, variável só no `.zshrc` muitas vezes não chega no Cursor se ele foi aberto pelo atalho do Windows. Exporte no ambiente que de fato inicia o app, ou abra o Cursor a partir do terminal onde a variável já existe.
 
-3. Recarregue a janela do Cursor e confirme o ponto verde em `github`.
+1. Recarregue a janela do Cursor e confirme o ponto verde em `github`.
 
 Não cole a palavra `Bearer` no valor da variável. O `mcp.json` já prefixa.
 
