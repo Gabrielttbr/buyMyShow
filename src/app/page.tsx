@@ -1,8 +1,8 @@
-import { fetchTickets } from "@/features/tickets/api/fetchTickets";
 import { TicketList } from "@/features/tickets/components/TicketList";
+import { getTickets } from "@/features/tickets/services/getTickets";
 
-export default async function Home() {
-  const tickets = await fetchTickets();
+export default function Home() {
+  const tickets = getTickets();
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">

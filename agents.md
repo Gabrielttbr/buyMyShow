@@ -45,3 +45,7 @@ const { DATABASE_URL } = getServerEnv();
     ├── lib/          # Configurações (Prisma, Auth, etc.)
     └── prisma/       # Banco de dados
 
+# Arquitetura de cloud. 
+
+Quando surgir alguma dúvida sobre como estamos trabalhando com a arquitetura de cloud, vc 
+consegue buscar as informaçõse aqui: @docs/arquitetura-cloud.md.

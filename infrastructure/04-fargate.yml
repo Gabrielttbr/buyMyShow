@@ -268,6 +268,8 @@ Resources:
               Value: !Ref DbSecretArn
             - Name: PORT
               Value: !Sub "${ContainerPort}"
+            - Name: HOSTNAME
+              Value: "0.0.0.0"
           LogConfiguration:
             LogDriver: awslogs
             Options:
