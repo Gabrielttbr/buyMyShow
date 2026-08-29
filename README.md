@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BuyMyShow
 
-## Getting Started
+Plataforma de venda de ingressos online.
 
-First, run the development server:
+Stack: Next.js, TypeScript, Tailwind, Jest e AWS. A organização do código segue arquitetura feature-based. Convenções de código, testes e pastas estão em [`agents.md`](./agents.md).
+
+## Como o time trabalha neste repositório
+
+- Código e infraestrutura versionados neste repo.
+- Agentes do Cursor usam os MCPs definidos em [`.cursor/mcp.json`](./.cursor/mcp.json) para AWS e GitHub.
+- Segredos nunca entram no Git. Cada pessoa autentica na própria máquina.
+- Variáveis da aplicação: copie [`.env.example`](./.env.example) para `.env.local`. Detalhes em [`docs/variaveis-de-ambiente.md`](./docs/variaveis-de-ambiente.md).
+- Arquitetura de cloud: [`docs/arquitetura-cloud.md`](./docs/arquitetura-cloud.md).
+
+## Começando
 
 ```bash
+npm install
+cp .env.example .env.local
+npm run docker:db
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+A aplicação sobe em [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm test
+npm run lint
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## MCPs no Cursor (AWS e GitHub)
 
-## Learn More
+O arquivo [`.cursor/mcp.json`](./.cursor/mcp.json) já declara os dois servidores. Depois do clone, cada pessoa só autentica. Sem token no arquivo e sem path local de máquina.
 
-To learn more about Next.js, take a look at the following resources:
+### AWS
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Abra o projeto no Cursor.
+2. Em **Settings → MCP**, confirme que `aws-mcp` aparece a partir do `.cursor/mcp.json`.
+3. Faça o login OAuth da AWS quando o Cursor pedir.
+4. Confirme o ponto verde no servidor.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Esse login é por pessoa. A conta precisa ter permissão nos recursos do BuyMyShow.
 
-## Deploy on Vercel
+### GitHub
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+O header usa `${env:GITHUB_PERSONAL_ACCESS_TOKEN}`. O Cursor lê essa variável no **processo do app**, não um token commitado.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Crie um [Personal Access Token](https://github.com/settings/tokens) (fine-grained ou classic) com os escopos que o agente vai usar: repositórios, issues e pull requests.
+2. Exporte na máquina **antes** de abrir o Cursor:
+
+```bash
+export GITHUB_PERSONAL_ACCESS_TOKEN=seu_token
+```
+
+No WSL, variável só no `.zshrc` muitas vezes não chega no Cursor se ele foi aberto pelo atalho do Windows. Exporte no ambiente que de fato inicia o app, ou abra o Cursor a partir do terminal onde a variável já existe.
+
+3. Recarregue a janela do Cursor e confirme o ponto verde em `github`.
+
+Não cole a palavra `Bearer` no valor da variável. O `mcp.json` já prefixa.
+
+### Não use o plugin GitHub do marketplace em paralelo
+
+O plugin oficial (`plugin-github`) tem autenticação própria e **não lê** o `.cursor/mcp.json`. Com os dois ligados, o plugin falha com `Authorization header is badly formatted` mesmo com o arquivo do projeto correto.
+
+Neste time, o GitHub MCP é só o bloco `github` do `.cursor/mcp.json`. Desabilite o plugin do marketplace.
+
+### Checklist depois do clone
+
+- [ ] Cursor aberto neste repositório
+- [ ] `aws-mcp` autenticado via OAuth
+- [ ] `GITHUB_PERSONAL_ACCESS_TOKEN` definido no ambiente do Cursor
+- [ ] Plugin GitHub do marketplace desligado
+- [ ] Os dois servidores com ponto verde em Settings → MCP
