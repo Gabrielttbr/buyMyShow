@@ -9,13 +9,8 @@ set -euo pipefail
 #   AWS_REGION=sa-east-1 ./infrastructure/deploy.sh prod
 #
 # After the first deploy the ECR repository is empty, so DesiredCount stays 0.
-# Build and push the application image, then redeploy or scale the service:
-#   aws ecr get-login-password --region "$AWS_REGION" \
-#     | docker login --username AWS --password-stdin "$REPOSITORY_URI"
-#   docker build -t "$REPOSITORY_URI:latest" .
-#   docker push "$REPOSITORY_URI:latest"
-#   aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
-#     --desired-count 1 --force-new-deployment
+# Application releases go through .github/workflows/deploy-production.yml.
+# The GitHub Actions role is created by ./infrastructure/deploy-github-actions.sh.
 
 ENVIRONMENT_NAME="${1:-dev}"
 case "$ENVIRONMENT_NAME" in
