@@ -1,0 +1,166 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: GitHub Actions OIDC provider and least-privilege role for BuyMyShow application deploys.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: prod
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Environment whose ECR repository, ECS service, and CloudFormation stack this role can deploy.
+
+  ProjectName:
+    Type: String
+    Default: BuyMyShow
+    AllowedPattern: "^[A-Za-z][A-Za-z0-9-]*$"
+    Description: Project name used in resource tags.
+
+  GitHubOrg:
+    Type: String
+    Default: Gabrielttbr
+    AllowedPattern: "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
+    Description: GitHub organization or user that owns the repository.
+
+  GitHubRepository:
+    Type: String
+    Default: buyMyShow
+    AllowedPattern: "^[A-Za-z0-9._-]+$"
+    Description: GitHub repository name allowed to assume this role.
+
+  GitHubEnvironment:
+    Type: String
+    Default: production
+    AllowedPattern: "^[A-Za-z0-9._-]+$"
+    Description: GitHub Actions environment required in the OIDC subject claim.
+
+  ExistingOidcProviderArn:
+    Type: String
+    Default: ""
+    AllowedPattern: "^(|arn:aws[a-zA-Z-]*:iam::[0-9]{12}:oidc-provider/.+)$"
+    Description: Existing GitHub OIDC provider ARN. Leave empty to create one in this stack.
+
+Conditions:
+  CreateOidcProvider: !Equals [!Ref ExistingOidcProviderArn, ""]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidcProvider
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-github-oidc
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  GitHubActionsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub buymyshow-${EnvironmentName}-github-actions
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateOidcProvider
+                - !Ref GitHubOidcProvider
+                - !Ref ExistingOidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/${GitHubRepository}:environment:${GitHubEnvironment}
+      Policies:
+        - PolicyName: DeployApplication
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadCloudFormationOutputs
+                Effect: Allow
+                Action:
+                  - cloudformation:DescribeStacks
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/buymyshow-${EnvironmentName}/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/buymyshow-${EnvironmentName}-*
+
+              - Sid: LoginToEcr
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+
+              - Sid: PushApplicationImage
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:DescribeImages
+                  - ecr:DescribeRepositories
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !Sub arn:${AWS::Partition}:ecr:*:${AWS::AccountId}:repository/buymyshow-${EnvironmentName}
+
+              - Sid: ReadTaskDefinitions
+                Effect: Allow
+                Action:
+                  - ecs:DescribeTaskDefinition
+                  - ecs:RegisterTaskDefinition
+                Resource: "*"
+
+              - Sid: UpdateFargateService
+                Effect: Allow
+                Action:
+                  - ecs:DescribeClusters
+                  - ecs:DescribeServices
+                  - ecs:UpdateService
+                  - ecs:TagResource
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ecs:*:${AWS::AccountId}:cluster/buymyshow-${EnvironmentName}-*
+                  - !Sub arn:${AWS::Partition}:ecs:*:${AWS::AccountId}:service/buymyshow-${EnvironmentName}-*/*
+                  - !Sub arn:${AWS::Partition}:ecs:*:${AWS::AccountId}:task-definition/buymyshow-${EnvironmentName}-*
+
+              - Sid: PassTaskRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/buymyshow-${EnvironmentName}-*
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: ecs-tasks.amazonaws.com
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-deploy-role
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+Outputs:
+  GitHubActionsRoleArn:
+    Description: IAM role ARN for the production GitHub Actions deploy job.
+    Value: !GetAtt GitHubActionsRole.Arn
+
+  GitHubActionsRoleName:
+    Description: IAM role name assumed by GitHub Actions.
+    Value: !Ref GitHubActionsRole
+
+  OidcProviderArn:
+    Description: GitHub OIDC provider ARN used by the deploy role trust policy.
+    Value: !If
+      - CreateOidcProvider
+      - !Ref GitHubOidcProvider
+      - !Ref ExistingOidcProviderArn
